@@ -2237,24 +2237,9 @@ table tr:hover {
   padding: 20px;
 }
 
-.content-block {
-  white-space: pre-wrap;
-  word-break: break-word;
-  line-height: 1.6;
-  padding: 12px;
-  background-color: #f8f9fa;
-  border-radius: 4px;
-  margin: 5px 0;
-  width: 100%;
-  box-sizing: border-box;
-  font-size: 14px;
-  color: #333;
-  min-height: 24px;
-  overflow: hidden;
-}
-
+/* 调整描述列表和内容块的样式 */
 .el-descriptions {
-  width: 100%;
+  width: 1px;
   margin-bottom: 20px;
   table-layout: fixed;
   box-sizing: border-box;
@@ -2294,7 +2279,7 @@ table tr:hover {
 }
 
 .el-descriptions__content {
-  width: calc(100% - 100px);
+  width: 1px;
   padding: 12px 15px;
   word-break: break-word;
   white-space: pre-wrap;
@@ -2302,6 +2287,46 @@ table tr:hover {
   min-height: 24px;
   box-sizing: border-box;
   overflow: hidden;
+}
+
+/* 内容块样式 */
+.el-descriptions__content .content-wrapper {
+  width: 300px !important;
+  max-width: 300px !important;
+  display: block !important;
+}
+
+.el-descriptions__content .content-wrapper .content-block {
+  width: 300px !important;
+  max-width: 300px !important;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.6;
+  padding: 12px;
+  background-color: #f8f9fa;
+  border-radius: 4px;
+  margin: 5px 0;
+  box-sizing: border-box;
+  font-size: 14px;
+  max-height: 100px;
+  overflow: hidden;
+  position: relative;
+  transition: max-height 0.3s ease;
+  display: block !important;
+}
+
+/* 调整描述列表内容的宽度 */
+:deep(.el-descriptions__content) {
+  width: 300px !important;
+  max-width: 300px !important;
+  padding: 12px 15px;
+  word-break: break-word;
+  white-space: pre-wrap;
+  line-height: 1.6;
+  min-height: 24px;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: block !important;
 }
 
 .detail-tabs {

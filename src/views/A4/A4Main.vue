@@ -123,16 +123,44 @@
                 {{ previewItem.major || '-' }}
               </el-descriptions-item>
               <el-descriptions-item label="作者信息">
-                <div class="content-block">{{ previewItem.authorInfo || '-' }}</div>
+                <div class="content-wrapper">
+                  <div :class="['content-block', { expanded: expandedBlocks.authorInfo }]">{{ previewItem.authorInfo || '-' }}</div>
+                  <span v-if="previewItem.authorInfo && previewItem.authorInfo.length > 100" 
+                        class="expand-btn" 
+                        @click="toggleBlock('authorInfo')">
+                    {{ expandedBlocks.authorInfo ? '收起' : '展开' }}
+                  </span>
+                </div>
               </el-descriptions-item>
               <el-descriptions-item label="内容摘要">
-                <div class="content-block">{{ previewItem.contentSummary || '-' }}</div>
+                <div class="content-wrapper">
+                  <div :class="['content-block', { expanded: expandedBlocks.contentSummary }]">{{ previewItem.contentSummary || '-' }}</div>
+                  <span v-if="previewItem.contentSummary && previewItem.contentSummary.length > 100" 
+                        class="expand-btn" 
+                        @click="toggleBlock('contentSummary')">
+                    {{ expandedBlocks.contentSummary ? '收起' : '展开' }}
+                  </span>
+                </div>
               </el-descriptions-item>
               <el-descriptions-item label="研究结论">
-                <div class="content-block">{{ previewItem.researchConclusion || '-' }}</div>
+                <div class="content-wrapper">
+                  <div :class="['content-block', { expanded: expandedBlocks.researchConclusion }]">{{ previewItem.researchConclusion || '-' }}</div>
+                  <span v-if="previewItem.researchConclusion && previewItem.researchConclusion.length > 100" 
+                        class="expand-btn" 
+                        @click="toggleBlock('researchConclusion')">
+                    {{ expandedBlocks.researchConclusion ? '收起' : '展开' }}
+                  </span>
+                </div>
               </el-descriptions-item>
               <el-descriptions-item label="Markdown内容">
-                <div class="content-block">{{ previewItem.markdown || '-' }}</div>
+                <div class="content-wrapper">
+                  <div :class="['content-block', { expanded: expandedBlocks.markdown }]">{{ previewItem.markdown || '-' }}</div>
+                  <span v-if="previewItem.markdown && previewItem.markdown.length > 100" 
+                        class="expand-btn" 
+                        @click="toggleBlock('markdown')">
+                    {{ expandedBlocks.markdown ? '收起' : '展开' }}
+                  </span>
+                </div>
               </el-descriptions-item>
               <el-descriptions-item label="审核意见">
                 <div class="content-block">{{ previewItem.reviewComment || '-' }}</div>
@@ -365,7 +393,7 @@
 </template>
 
 <script>
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted, reactive } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import request from '@/utils/request';
@@ -487,6 +515,16 @@ export default {
     const pdfPageSize = ref(50);
     const qaViewType = ref('pending');
     const fileViewType = ref('pending');
+    const expandedBlocks = reactive({
+      authorInfo: false,
+      contentSummary: false,
+      researchConclusion: false,
+      markdown: false
+    });
+
+    const toggleBlock = (blockName) => {
+      expandedBlocks[blockName] = !expandedBlocks[blockName];
+    };
 
     // 计算是否有更改
     const hasChanges = computed(() => {
@@ -1538,6 +1576,8 @@ export default {
       getQaStatusType,
       downloadQaJson,
       handleChangePassword,
+      expandedBlocks,
+      toggleBlock,
     };
   }
 };
@@ -1949,26 +1989,19 @@ export default {
 }
 
 :deep(.el-descriptions__label) {
-  width: 120px !important;
-  min-width: 120px !important;
-  max-width: 120px !important;
+  width: 80px !important;
+  min-width: 80px !important;
+  max-width: 80px !important;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-weight: bold;
-  color: #333;
-  background-color: #f5f7fa;
-  padding: 12px !important;
-  vertical-align: top;
 }
 
 :deep(.el-descriptions__content) {
-  width: calc(100% - 120px);
-  padding: 12px 15px;
-  word-break: break-word;
-  white-space: pre-wrap;
-  line-height: 1.6;
-  min-height: 24px;
+  max-width: 180px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* 确保内容块正确显示 */
@@ -1980,9 +2013,49 @@ export default {
   background-color: #f8f9fa;
   border-radius: 4px;
   margin: 5px 0;
-  width: 100%;
+  width: 450px;
   box-sizing: border-box;
   font-size: 14px;
+  max-height: 100px;
+  overflow: hidden;
+  position: relative;
+  transition: max-height 0.3s ease;
+}
+
+.content-block.expanded {
+  max-height: none;
+}
+
+.content-block::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 32px;
+  background: linear-gradient(180deg, transparent, #f8f9fa);
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.3s ease;
+}
+
+.content-block.expanded::after {
+  opacity: 0;
+}
+
+.expand-btn {
+  display: block;
+  text-align: left;
+  color: #409EFF;
+  cursor: pointer;
+  padding: 4px 12px;
+  font-size: 13px;
+  margin-top: 4px;
+  user-select: none;
+}
+
+.expand-btn:hover {
+  color: #66b1ff;
 }
 
 /* 调整预览卡片样式 */
