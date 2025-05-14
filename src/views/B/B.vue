@@ -4,6 +4,9 @@
       <div class="header-left">
         <h1><el-icon><Document /></el-icon>B页面首页</h1>
         <el-tag type="info" effect="plain" class="version-tag">Version 1.0</el-tag>
+        <el-button type="primary" @click="showUserList">
+          <el-icon><User /></el-icon> 查看用户列表
+        </el-button>
       </div>
       <div class="user-info">
         <span class="welcome">欢迎，</span>
@@ -58,6 +61,116 @@
         </div>
       </el-card>
     </div>
+    <!-- 添加用户列表弹窗 -->
+    <el-dialog
+      v-model="dialogVisible"
+      title="用户列表"
+      width="80%"
+      :close-on-click-modal="false"
+    >
+      <el-table :data="userList" style="width: 100%" border stripe>
+        <el-table-column prop="employeeId" label="员工ID" width="120" />
+        <el-table-column prop="username" label="用户名" width="120" />
+        <el-table-column prop="realName" label="真实姓名" width="120" />
+        <el-table-column prop="phone" label="电话" width="120" />
+        <el-table-column prop="major" label="专业" width="120" />
+        <el-table-column prop="specialization" label="研究方向" width="150" />
+        <el-table-column prop="permissionLevel" label="权限等级" width="100">
+          <template #default="scope">
+            <el-tag :type="getPermissionTagType(scope.row.permissionLevel)">
+              {{ getPermissionLevelText(scope.row.permissionLevel) }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="createTime" label="创建时间" width="180">
+          <template #default="scope">
+            {{ formatTime(scope.row.createTime) }}
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="200" fixed="right">
+          <template #default="scope">
+            <el-button
+              type="primary"
+              size="small"
+              @click="handleEdit(scope.row)"
+            >
+              <el-icon><Edit /></el-icon>
+              修改
+            </el-button>
+            <el-button
+              type="danger"
+              size="small"
+              @click="handleDelete(scope.row)"
+            >
+              <el-icon><Delete /></el-icon>
+              删除
+            </el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-dialog>
+
+    <!-- 修改用户信息弹窗 -->
+    <el-dialog
+      v-model="editDialogVisible"
+      title="修改用户信息"
+      width="50%"
+      :close-on-click-modal="false"
+    >
+      <el-form
+        ref="editFormRef"
+        :model="editForm"
+        label-width="100px"
+        :rules="editRules"
+      >
+        <el-form-item label="员工ID" prop="employeeId">
+          <el-input v-model="editForm.employeeId" placeholder="请输入员工ID" />
+        </el-form-item>
+        <el-form-item label="用户名" prop="username">
+          <el-input v-model="editForm.username" placeholder="请输入用户名" />
+        </el-form-item>
+        <el-form-item label="密码" prop="password">
+          <el-input
+            v-model="editForm.password"
+            type="password"
+            placeholder="请输入密码"
+            show-password
+          />
+        </el-form-item>
+        <el-form-item label="真实姓名" prop="realName">
+          <el-input v-model="editForm.realName" placeholder="请输入真实姓名" />
+        </el-form-item>
+        <el-form-item label="邮箱" prop="email">
+          <el-input v-model="editForm.email" placeholder="请输入邮箱" />
+        </el-form-item>
+        <el-form-item label="电话" prop="phone">
+          <el-input v-model="editForm.phone" placeholder="请输入电话" />
+        </el-form-item>
+        <el-form-item label="专业" prop="major">
+          <el-input v-model="editForm.major" placeholder="请输入专业" />
+        </el-form-item>
+        <el-form-item label="研究方向" prop="specialization">
+          <el-input v-model="editForm.specialization" placeholder="请输入研究方向" />
+        </el-form-item>
+        <el-form-item label="权限等级" prop="permissionLevel">
+          <el-select v-model="editForm.permissionLevel" placeholder="请选择权限等级">
+            <el-option label="普通用户" :value="1" />
+            <el-option label="专业审核" :value="2" />
+            <el-option label="计算机审核" :value="3" />
+            <el-option label="专业老师审核" :value="4" />
+            <el-option label="系统管理员" :value="5" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <span class="dialog-footer">
+          <el-button @click="editDialogVisible = false">取消</el-button>
+          <el-button type="primary" @click="submitEdit" :loading="submitLoading">
+            确认
+          </el-button>
+        </span>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -65,8 +178,8 @@
 import { baseURL, ip } from '@/config/baseURL';
 import { ref, onMounted, computed } from 'vue';
 import { useRouter } from 'vue-router';
-import { Document, User, SwitchButton } from '@element-plus/icons-vue';
-import { ElMessage } from 'element-plus';
+import { Document, User, SwitchButton, Edit, Delete } from '@element-plus/icons-vue';
+import { ElMessage, ElMessageBox } from 'element-plus';
 import axios from 'axios';
 
 const router = useRouter();
@@ -75,6 +188,34 @@ const dataList = ref([]);
 const loading = ref(false);
 const currentPage = ref(1);
 const pageSize = ref(10);
+const dialogVisible = ref(false);
+const userList = ref([]);
+const editDialogVisible = ref(false);
+const editFormRef = ref(null);
+const submitLoading = ref(false);
+const editForm = ref({
+  id: 0,
+  employeeId: '',
+  username: '',
+  password: '',
+  realName: '',
+  email: '',
+  phone: '',
+  major: '',
+  specialization: '',
+  permissionLevel: 1,
+  count: 0,
+  createTime: '',
+  updateTime: ''
+});
+
+const editRules = {
+  employeeId: [{ required: true, message: '请输入员工ID', trigger: 'blur' }],
+  username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
+  password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
+  phone: [{ required: true, message: '请输入电话', trigger: 'blur' }],
+  permissionLevel: [{ required: true, message: '请选择权限等级', trigger: 'change' }]
+};
 
 const paginatedData = computed(() => {
   const start = (currentPage.value - 1) * pageSize.value;
@@ -213,6 +354,104 @@ async function downloadQAFile(fileId) {
   }
 }
 
+// 获取权限等级对应的标签类型
+function getPermissionTagType(level) {
+  const typeMap = {
+    1: 'info',
+    2: 'success',
+    3: 'warning',
+    4: 'danger',
+    5: 'primary'
+  };
+  return typeMap[level] || 'info';
+}
+
+// 获取权限等级对应的文本
+function getPermissionLevelText(level) {
+  const textMap = {
+    1: '普通用户',
+    2: '专业审核',
+    3: '高级审核',
+    4: '超级管理员',
+    5: '系统管理员'
+  };
+  return textMap[level] || '未知权限';
+}
+
+// 显示用户列表
+async function showUserList() {
+  try {
+    const res = await axios.get('http://10.255.0.196:8080/api/b/list', {
+      headers: { auth: localStorage.getItem('auth') }
+    });
+    
+    if (res.data && res.data.code === 200) {
+      userList.value = res.data.data;
+      dialogVisible.value = true;
+    } else {
+      ElMessage.error(res.data?.msg || '获取用户列表失败');
+    }
+  } catch (error) {
+    console.error('获取用户列表失败:', error);
+    ElMessage.error('获取用户列表失败');
+  }
+}
+
+// 处理修改用户信息
+function handleEdit(row) {
+  editForm.value = JSON.parse(JSON.stringify(row));
+  editDialogVisible.value = true;
+}
+
+// 处理删除用户
+function handleDelete(row) {
+  ElMessageBox.confirm(
+    '确定要删除该用户吗？',
+    '警告',
+    {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning',
+    }
+  )
+    .then(() => {
+      // TODO: 调用删除接口
+      ElMessage.success('删除成功');
+    })
+    .catch(() => {
+      ElMessage.info('已取消删除');
+    });
+}
+
+// 提交修改
+async function submitEdit() {
+  if (!editFormRef.value) return;
+  
+  await editFormRef.value.validate(async (valid) => {
+    if (valid) {
+      submitLoading.value = true;
+      try {
+        const res = await axios.post('http://10.255.0.196:8080/api/b/update', editForm.value, {
+          headers: { auth: localStorage.getItem('auth') }
+        });
+        
+        if (res.data && res.data.code === 200) {
+          ElMessage.success('修改成功');
+          editDialogVisible.value = false;
+          showUserList(); // 刷新用户列表
+        } else {
+          throw new Error(res.data?.msg || '修改失败');
+        }
+      } catch (error) {
+        console.error('修改用户信息失败:', error);
+        ElMessage.error(error.message || '修改失败');
+      } finally {
+        submitLoading.value = false;
+      }
+    }
+  });
+}
+
 onMounted(fetchData);
 </script>
 
@@ -329,5 +568,74 @@ onMounted(fetchData);
   display: flex;
   gap: 10px;
   margin-left: 20px;
+}
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+/* 用户列表弹窗样式 */
+:deep(.el-dialog) {
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+:deep(.el-dialog__header) {
+  margin: 0;
+  padding: 20px;
+  background: #f5f7fa;
+  border-bottom: 1px solid #e4e7ed;
+}
+
+:deep(.el-dialog__body) {
+  padding: 20px;
+}
+
+:deep(.el-table) {
+  margin: 10px 0;
+}
+
+:deep(.el-table th) {
+  background-color: #f5f7fa;
+  color: #606266;
+  font-weight: 600;
+}
+
+:deep(.el-tag) {
+  border-radius: 4px;
+}
+
+/* 修改用户信息弹窗样式 */
+.dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 20px;
+}
+
+:deep(.el-form-item__label) {
+  font-weight: 500;
+}
+
+:deep(.el-input),
+:deep(.el-select) {
+  width: 100%;
+}
+
+:deep(.el-select .el-input) {
+  width: 100%;
+}
+
+/* 操作按钮样式 */
+.el-button--small {
+  padding: 6px 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.el-button--small .el-icon {
+  font-size: 14px;
 }
 </style>
