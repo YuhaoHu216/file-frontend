@@ -4,8 +4,7 @@
       <h1><el-icon><Document /></el-icon> QA对质量审核</h1>
       <div class="user-info">
         <el-icon><User /></el-icon>
-        <span class="welcome">欢迎，</span>
-        <span class="username">{{ username }}</span>
+        <span class="welcome">欢迎您 <span class="real-name">{{ realName }}</span><span class="username">{{ username }}</span></span>
         <el-button class="logout-btn" @click="handleLogout" type="danger">
           <el-icon><SwitchButton /></el-icon>
           退出登录
@@ -212,6 +211,7 @@ export default {
   setup() {
     const router = useRouter();
     const username = ref('');
+    const realName = ref('');
     const pdfList = ref([]);
     const currentPdf = ref(null);
     const qaList = ref([]);
@@ -733,12 +733,25 @@ export default {
 
     onMounted(() => {
       username.value = localStorage.getItem('username') || '用户';
+      // 获取真实姓名
+      axios({
+        method: 'get',
+        url: ip + '/api/me',
+        headers: {
+          'auth': localStorage.getItem('auth')
+        }
+      }).then(res => {
+        if (res.data && res.data.code === 200) {
+          realName.value = res.data.data.realName || '';
+        }
+      }).catch(() => {});
       fetchPdfList();
       fetchStats();
     });
 
     return {
       username,
+      realName,
       pdfList,
       currentPdf,
       qaList,
@@ -1095,10 +1108,17 @@ button:hover:not(:disabled) {
   color: #606266;
 }
 
+.real-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: #303133;
+  margin: 0 4px;
+}
+
 .username {
   font-size: 16px;
-  font-weight: bold;
   color: #409EFF;
+  font-weight: bold;
   margin: 0 10px;
 }
 
