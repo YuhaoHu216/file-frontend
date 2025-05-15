@@ -5,9 +5,10 @@
         <h1><el-icon><Document /></el-icon>文件及QA对审核</h1>
       </div>
       <div class="user-info">
-        <span class="welcome">欢迎，</span>
+        <span class="welcome">欢迎您 <span class="real-name">{{ realName }}</span></span>
         <div class="user-profile" @click="handleChangePassword">
           <el-icon class="user-icon"><User /></el-icon>
+          
           <span class="username">{{ username }}</span>
         </div>
         <button class="logout-btn" @click="handleLogout">
@@ -493,6 +494,7 @@ export default {
   setup() {
     const router = useRouter();
     const username = ref('');
+    const realName = ref(''); // 添加realName
     const pdfList = ref([]);
     const fileViewList = ref([]);
     const currentView = ref('file');
@@ -1504,8 +1506,29 @@ export default {
       });
     };
 
+    // 获取用户信息
+    const fetchUserInfo = async () => {
+      try {
+        const response = await axios({
+          method: 'get',
+          url: ip + '/api/me',
+          headers: {
+            'auth': localStorage.getItem('auth')
+          }
+        });
+        
+        if (response.data && response.data.code === 200) {
+          realName.value = response.data.data.realName || '用户';
+        }
+      } catch (error) {
+        console.error('获取用户信息失败:', error);
+      }
+    };
+
     onMounted(() => {
       username.value = localStorage.getItem('username') || '用户';
+      // 获取用户信息
+      fetchUserInfo();
       // 根据当前视图类型调用相应的方法
       if (currentView.value === 'file') {
         fetchFileViewList();
@@ -1527,6 +1550,7 @@ export default {
 
     return {
       username,
+      realName, // 添加realName到返回值
       pdfList,
       fileViewList,
       currentView,
@@ -1626,9 +1650,9 @@ export default {
 
 .username {
   font-size: 16px;
-  font-weight: 600;
   color: #409EFF;
   margin: 0 10px;
+  font-weight: 600;
 }
 
 .logout-btn {
@@ -2685,5 +2709,19 @@ export default {
 
 .user-profile:hover .username {
   color: #66b1ff;
+}
+
+.real-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: #303133;
+  margin: 0 4px;
+}
+
+.username {
+  font-size: 16px;
+  color: #409EFF;
+  margin: 0 10px;
+  font-weight: 600;
 }
 </style> 
