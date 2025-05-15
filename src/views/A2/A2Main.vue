@@ -3,8 +3,7 @@
     <div class="header">
       <h1><el-icon><Document /></el-icon> 问答对处理</h1>
       <div class="user-info">
-        <span class="welcome"><el-icon><User /></el-icon> 欢迎，</span>
-        <span class="username">{{ username }}</span>
+        <span class="welcome">欢迎您 <span class="real-name">{{ realName }}</span><span class="username">{{ username }}</span></span>
         <button class="logout-btn" @click="handleLogout">
           <el-icon><SwitchButton /></el-icon> 退出登录
         </button>
@@ -189,6 +188,7 @@ import {
   Check,
   Plus
 } from '@element-plus/icons-vue';
+import axios from 'axios';
 
 export default {
   name: 'A2Main',
@@ -215,6 +215,7 @@ export default {
   setup() {
     const router = useRouter();
     const username = ref('');
+    const realName = ref('');
     const literatureList = ref([]);
     const qaList = ref([]);
     const loading = ref(false);
@@ -705,10 +706,23 @@ export default {
 
     onMounted(() => {
       initData();
+      // 获取真实姓名
+      axios({
+        method: 'get',
+        url: ip + '/api/me',
+        headers: {
+          'auth': localStorage.getItem('auth')
+        }
+      }).then(res => {
+        if (res.data && res.data.code === 200) {
+          realName.value = res.data.data.realName || '';
+        }
+      }).catch(() => {});
     });
 
     return {
       username,
+      realName,
       literatureList,
       qaList,
       loading,
@@ -1056,10 +1070,18 @@ textarea:focus {
   color: #606266;
 }
 
+.real-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: #303133;
+  margin: 0 4px;
+}
+
 .username {
   font-size: 16px;
-  font-weight: bold;
   color: #409EFF;
+  font-weight: bold;
+  margin: 0 10px;
 }
 
 .logout-btn {
