@@ -9,7 +9,7 @@
         </el-button>
       </div>
       <div class="user-info">
-        <span class="welcome">欢迎，</span>
+        <span class="welcome">欢迎您 <span class="real-name">{{ realName }}</span></span>
         <el-avatar :size="32" class="user-avatar">
           <el-icon><User /></el-icon>
         </el-avatar>
@@ -184,6 +184,7 @@ import axios from 'axios';
 
 const router = useRouter();
 const username = ref(localStorage.getItem('username') || '用户');
+const realName = ref('');
 const dataList = ref([]);
 const loading = ref(false);
 const currentPage = ref(1);
@@ -452,7 +453,21 @@ async function submitEdit() {
   });
 }
 
-onMounted(fetchData);
+onMounted(() => {
+  fetchData();
+  // 获取真实姓名
+  axios({
+    method: 'get',
+    url: ip + '/api/me',
+    headers: {
+      'auth': localStorage.getItem('auth')
+    }
+  }).then(res => {
+    if (res.data && res.data.code === 200) {
+      realName.value = res.data.data.realName || '';
+    }
+  }).catch(() => {});
+});
 </script>
 
 <style scoped>
@@ -489,10 +504,16 @@ onMounted(fetchData);
   font-size: 16px;
   color: #606266;
 }
-.username {
+.real-name {
   font-size: 16px;
   font-weight: 600;
+  color: #303133;
+  margin: 0 4px;
+}
+.username {
+  font-size: 16px;
   color: #409EFF;
+  font-weight: 600;
   margin: 0 10px;
 }
 .logout-btn {
