@@ -9,10 +9,11 @@
         <el-badge :value="historyData.length" class="notification-badge">
           <el-icon><Bell /></el-icon>
         </el-badge>
-        <span class="welcome">欢迎，</span>
+        <span class="welcome">欢迎您 <span class="real-name">{{ realName }}</span></span>
         <el-avatar :size="32" class="user-avatar" @click="handleAvatarClick">
           <el-icon><User /></el-icon>
         </el-avatar>
+        
         <span class="username">{{ username }}</span>
         <el-tooltip content="退出登录" placement="bottom">
           <button class="logout-btn" @click="handleLogout">
@@ -93,6 +94,7 @@
             <el-icon class="el-icon--upload"><UploadFilled /></el-icon>
             <div class="el-upload__text">
               将文件夹或PDF文件拖到此处，或<em>点击选择文件/文件夹</em>
+              <div class="upload-tip">支持单个文件最大 50MB</div>
             </div>
             <input
               type="file"
@@ -734,7 +736,7 @@ export default {
             'auth': localStorage.getItem('auth')
           }
         });
-        
+        console.log('auth:', localStorage.getItem('auth'));
         if (response.data && response.data.code === 200) {
           console.log('统计数据:', response.data.fileCount);
           stats.value = response.data.fileCount || { all: 0, pass: 0 };
@@ -809,7 +811,17 @@ export default {
         file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
       );
 
-      const newFiles = pdfFiles.filter(file => 
+      // 添加文件大小限制检查
+      const maxFileSize = 50 * 1024 * 1024; // 50MB in bytes
+      const validFiles = pdfFiles.filter(file => {
+        if (file.size > maxFileSize) {
+          ElMessage.warning(`文件 ${file.name} 超过50MB限制，已自动过滤`);
+          return false;
+        }
+        return true;
+      });
+
+      const newFiles = validFiles.filter(file => 
         !selectedFiles.value.some(existingFile => 
           existingFile.name === file.name.split('/').pop()
         )
@@ -826,7 +838,7 @@ export default {
         })));
         ElMessage.success(`已添加 ${newFiles.length} 个PDF文件`);
       } else {
-        ElMessage.warning('没有找到新的PDF文件');
+        ElMessage.warning('没有找到新的有效PDF文件');
       }
     };
 
@@ -903,6 +915,7 @@ export default {
   data() {
     return {
       username: '',
+      realName: '',  // 添加realName字段
       loading: false,
       fileData: null,
       error: null,
@@ -917,11 +930,28 @@ export default {
   mounted() {
     // 从localStorage获取用户名
     this.username = localStorage.getItem('username') || '用户';
-
-    // 添加调试信息
-    console.log('Component mounted');
+    // 获取用户信息
+    this.fetchUserInfo();
   },
   methods: {
+    // 添加获取用户信息的方法
+    async fetchUserInfo() {
+      try {
+        const response = await axios({
+          method: 'get',
+          url: ip + '/api/me',
+          headers: {
+            'auth': localStorage.getItem('auth')
+          }
+        });
+        
+        if (response.data && response.data.code === 200) {
+          this.realName = response.data.data.realName || '用户';
+        }
+      } catch (error) {
+        console.error('获取用户信息失败:', error);
+      }
+    },
     selectFile(event) {
       this.selectedFile = event.target.files[0];
     },
@@ -1412,10 +1442,17 @@ table {
   color: #606266;
 }
 
-.username {
+.real-name {
   font-size: 16px;
   font-weight: 600;
+  color: #303133;
+  margin: 0 4px;
+}
+
+.username {
+  font-size: 16px;
   color: #409EFF;
+  font-weight: 600;
   margin: 0 10px;
 }
 
@@ -3921,6 +3958,30 @@ table tr:hover {
     min-width: 50px;
     font-size: 11px;
     padding: 0 6px;
+  }
+}
+
+/* 添加上传提示样式 */
+.upload-tip {
+  font-size: 13px;
+  color: #909399;
+  margin-top: 8px;
+  padding: 4px 12px;
+  background-color: #f5f7fa;
+  border-radius: 4px;
+  display: inline-block;
+}
+
+.upload-tip::before {
+  content: '📝';
+  margin-right: 6px;
+}
+
+/* 确保提示文本在移动端也能正常显示 */
+@media (max-width: 768px) {
+  .upload-tip {
+    font-size: 12px;
+    padding: 3px 8px;
   }
 }
 </style>

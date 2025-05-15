@@ -154,8 +154,8 @@
         </el-form-item>
         <el-form-item label="权限等级" prop="permissionLevel">
           <el-select v-model="editForm.permissionLevel" placeholder="请选择权限等级">
-            <el-option label="普通用户" :value="1" />
-            <el-option label="专业审核" :value="2" />
+            <el-option label="文件上传用户" :value="1" />
+            <el-option label="QA上传用户" :value="2" />
             <el-option label="计算机审核" :value="3" />
             <el-option label="专业老师审核" :value="4" />
             <el-option label="系统管理员" :value="5" />
@@ -369,10 +369,10 @@ function getPermissionTagType(level) {
 // 获取权限等级对应的文本
 function getPermissionLevelText(level) {
   const textMap = {
-    1: '普通用户',
-    2: '专业审核',
-    3: '高级审核',
-    4: '超级管理员',
+    1: '文件上传用户',
+    2: 'QA上传用户',
+    3: '计算机审核',
+    4: '专业老师审核',
     5: '系统管理员'
   };
   return textMap[level] || '未知权限';
@@ -381,7 +381,7 @@ function getPermissionLevelText(level) {
 // 显示用户列表
 async function showUserList() {
   try {
-    const res = await axios.get('http://10.255.0.196:8080/api/b/list', {
+    const res = await axios.get(ip + '/api/b/list', {
       headers: { auth: localStorage.getItem('auth') }
     });
     
@@ -431,7 +431,7 @@ async function submitEdit() {
     if (valid) {
       submitLoading.value = true;
       try {
-        const res = await axios.post('http://10.255.0.196:8080/api/b/update', editForm.value, {
+        const res = await axios.post(ip + '/api/b/update', editForm.value, {
           headers: { auth: localStorage.getItem('auth') }
         });
         
