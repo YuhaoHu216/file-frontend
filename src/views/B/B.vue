@@ -85,24 +85,35 @@
             {{ formatTime(scope.row.createTime) }}
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="200" fixed="right">
+        <el-table-column label="操作" width="260" fixed="right">
           <template #default="scope">
-            <el-button
-              type="primary"
-              size="small"
-              @click="handleEdit(scope.row)"
-            >
-              <el-icon><Edit /></el-icon>
-              修改
-            </el-button>
-            <el-button
-              type="danger"
-              size="small"
-              @click="handleDelete(scope.row)"
-            >
-              <el-icon><Delete /></el-icon>
-              删除
-            </el-button>
+            <div class="user-action-btns">
+              <el-button
+                type="primary"
+                size="small"
+                @click="handleEdit(scope.row)"
+                class="action-btn edit-btn"
+              >
+                <el-icon><Edit /></el-icon> 修改
+              </el-button>
+              <el-button
+                type="danger"
+                size="small"
+                @click="handleDelete(scope.row)"
+                class="action-btn delete-btn"
+              >
+                <el-icon><Delete /></el-icon> 删除
+              </el-button>
+              <el-button
+                v-if="scope.row.permissionLevel === 1"
+                type="info"
+                size="small"
+                @click="viewUserFiles(scope.row.id)"
+                class="action-btn file-btn"
+              >
+                <el-icon><Document /></el-icon> 查看上传文件
+              </el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -180,6 +191,43 @@
         </span>
       </template>
     </el-dialog>
+
+    <!-- 用户上传文件弹窗 -->
+    <el-dialog
+      v-model="userFileDialogVisible"
+      title="用户上传文件列表"
+      width="80%"
+      :close-on-click-modal="false"
+    >
+      <el-skeleton v-if="userFileLoading" rows="6" animated />
+      <el-table v-else :data="userFileList" style="width: 100%" border stripe>
+        <el-table-column prop="articleTitle" label="标题" min-width="200" />
+        <el-table-column prop="major" label="专业" width="120" />
+        <el-table-column prop="status" label="状态" width="120">
+          <template #default="scope">
+            <el-tag :type="getStatusTagType(scope.row.status)">
+              {{ getStatusText(scope.row.status) }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="createTime" label="上传时间" width="180">
+          <template #default="scope">
+            {{ formatTime(scope.row.createTime) }}
+          </template>
+        </el-table-column>
+      </el-table>
+      <div style="margin-top: 16px; text-align: right;">
+        <el-pagination
+          v-model:current-page="userFileCurrentPage"
+          v-model:page-size="userFilePageSize"
+          :total="userFileTotal"
+          :page-sizes="[10, 20, 50]"
+          layout="total, sizes, prev, pager, next, jumper"
+          @size-change="handleUserFileSizeChange"
+          @current-change="handleUserFilePageChange"
+        />
+      </div>
+    </el-dialog>
   </div>
 </template>
 
@@ -235,6 +283,15 @@ const userCurrentPage = ref(1);
 const userPageSize = ref(10);
 const userTotal = ref(0);
 
+// 用户上传文件弹窗相关
+const userFileDialogVisible = ref(false);
+const userFileList = ref([]);
+const userFileTotal = ref(0);
+const userFileCurrentPage = ref(1);
+const userFilePageSize = ref(10);
+const userFileLoading = ref(false);
+const userFileUserId = ref(null);
+
 function handleLogout() {
   localStorage.removeItem('isLoggedIn');
   localStorage.removeItem('username');
@@ -245,37 +302,43 @@ function handleLogout() {
 
 function getStatusText(status) {
   const statusMap = {
-    7: '审核通过',
-    1: '审核未通过',
-    '-1': '处理失败',
-    0: '待处理',
-    8: '处理失败',
-    9: '等待处理',
-    2: '审核成功',
-    3: '等待标记',
-    5: '等待专业老师审核',
     'pending': '待处理',
     'processing': '处理中',
     'completed': '已完成',
     'failed': '处理失败',
+    '-3': '已标记,等待AI重新分析',
+    '-2': 'AI分析中',
+    '-1': 'AI分析失败',
+    '0': 'AI分析完成',
+    '1': '专家审核失败',
+    '2': '专家审核成功',
+    '3': '专家审核成功',
+    '5': '专家审核成功',
+    '7': '全部通过',
+    '8': 'AI分析失败',
+    '9': 'AI分析中',
+    'uploading': '上传中'
   };
   return statusMap[status] || '未知状态';
 }
 function getStatusTagType(status) {
   const typeMap = {
-    7: 'success',
-    1: 'danger',
-    '-1': 'danger',
-    0: 'info',
-    8: 'danger',
-    9: 'info',
-    2: 'success',
-    3: 'warning',
-    5: 'primary',
     'pending': 'warning',
     'processing': 'primary',
     'completed': 'success',
     'failed': 'danger',
+    '-3': 'warning',
+    '-2': 'primary',
+    '-1': 'danger',
+    '0': 'success',
+    '1': 'danger',
+    '2': 'success',
+    '3': 'success',
+    '5': 'success',
+    '7': 'success',
+    '8': 'danger',
+    '9': 'info',
+    'uploading': 'primary'
   };
   return typeMap[status] || 'info';
 }
@@ -486,6 +549,57 @@ function handleUserSizeChange(val) {
   userCurrentPage.value = 1;
   showUserList(userCurrentPage.value, userPageSize.value);
 }
+
+// 查看上传文件方法
+async function viewUserFiles(userId, page = 1, size = 10) {
+  userFileUserId.value = userId;
+  userFileLoading.value = true;
+  try {
+    const url = `${ip}/api/b/user/files?userid=${userId}&pageNum=${page}&pageSize=${size}`;
+    const res = await axios.get(url, {
+      headers: { auth: localStorage.getItem('auth') }
+    });
+    if (res.data && res.data.code === 200 && res.data.data) {
+      userFileList.value = res.data.data.data || [];
+      userFileTotal.value = res.data.data.total || 0;
+      userFileCurrentPage.value = res.data.data.current || page;
+      userFilePageSize.value = res.data.data.size || size;
+      userFileDialogVisible.value = true;
+    } else {
+      userFileList.value = [];
+      userFileTotal.value = 0;
+      ElMessage.error(res.data?.msg || '获取文件列表失败');
+    }
+  } catch (error) {
+    userFileList.value = [];
+    userFileTotal.value = 0;
+    ElMessage.error('获取文件列表失败');
+  } finally {
+    userFileLoading.value = false;
+  }
+}
+
+// 分页切换
+function handleUserFilePageChange(val) {
+  userFileCurrentPage.value = val;
+  viewUserFiles(userFileUserId.value, userFileCurrentPage.value, userFilePageSize.value);
+}
+function handleUserFileSizeChange(val) {
+  userFilePageSize.value = val;
+  userFileCurrentPage.value = 1;
+  viewUserFiles(userFileUserId.value, userFileCurrentPage.value, userFilePageSize.value);
+}
+
+// 关闭弹窗时重置
+watch(userFileDialogVisible, (val) => {
+  if (!val) {
+    userFileCurrentPage.value = 1;
+    userFilePageSize.value = 10;
+    userFileList.value = [];
+    userFileTotal.value = 0;
+    userFileUserId.value = null;
+  }
+});
 
 watch([currentPage, pageSize], () => {
   fetchData();
@@ -703,5 +817,64 @@ onMounted(() => {
 
 .el-button--small .el-icon {
   font-size: 14px;
+}
+
+.user-action-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+  align-items: center;
+}
+.action-btn {
+  border-radius: 20px !important;
+  font-weight: 500;
+  transition: box-shadow 0.2s, transform 0.2s;
+  box-shadow: 0 1px 4px rgba(64, 158, 255, 0.08);
+  min-width: 90px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.action-btn .el-icon {
+  font-size: 15px;
+}
+.edit-btn {
+  background: linear-gradient(90deg, #409EFF 0%, #66b1ff 100%) !important;
+  color: #fff !important;
+  border: none !important;
+}
+.edit-btn:hover {
+  box-shadow: 0 4px 16px rgba(64, 158, 255, 0.18);
+  transform: translateY(-2px);
+}
+.delete-btn {
+  background: linear-gradient(90deg, #f56c6c 0%, #f78989 100%) !important;
+  color: #fff !important;
+  border: none !important;
+}
+.delete-btn:hover {
+  box-shadow: 0 4px 16px rgba(245, 108, 108, 0.18);
+  transform: translateY(-2px);
+}
+.file-btn {
+  background: linear-gradient(90deg, #909399 0%, #a3aab1 100%) !important;
+  color: #fff !important;
+  border: none !important;
+}
+.file-btn:hover {
+  box-shadow: 0 4px 16px rgba(144, 147, 153, 0.18);
+  transform: translateY(-2px);
+}
+@media (max-width: 900px) {
+  .user-action-btns {
+    flex-direction: column;
+    gap: 10px;
+    align-items: stretch;
+  }
+  .action-btn {
+    min-width: 100%;
+    justify-content: center;
+  }
 }
 </style>
