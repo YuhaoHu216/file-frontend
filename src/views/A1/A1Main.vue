@@ -262,17 +262,17 @@
                   <el-icon><Download /></el-icon>
                 </el-button>
               </el-tooltip>
-              <!-- <el-tooltip content="查看详情" placement="top" :show-after="500">
+              <el-tooltip v-if="item.status === 0" content="AI分析和文件不一致请点击" placement="top" :show-after="500">
                 <el-button
-                  type="info"
+                  type="warning"
                   circle
-                  @click.stop="previewDetail(item)"
+                  @click.stop="markDescriptionWrong(item.fileData.id)"
                   size="small"
-                  class="action-button preview-button"
+                  class="action-button mark-button"
                 >
-                  <el-icon><View /></el-icon>
+                  <el-icon><Warning /></el-icon>
                 </el-button>
-              </el-tooltip> -->
+              </el-tooltip>
             </div>
             <el-tag :type="getStatusTagType(item.status)" class="file-status">
               {{ getStatusText(item.status) }}
@@ -455,7 +455,8 @@ import {
   Loading, InfoFilled, Key, Folder, DataLine, Collection, 
   Lock, Timer, Delete, Notebook, Clock, Close, View, 
   CircleCheckFilled, CircleCloseFilled, Warning, Bell, Search,
-  Download, Refresh
+  Download, Refresh,
+  Warning as WarningIcon
 } from '@element-plus/icons-vue';
 import { ref, reactive, onBeforeUnmount, computed } from 'vue';
 
@@ -550,7 +551,8 @@ export default {
     Lock, Timer, Delete, Notebook, Clock, Close, View, 
     CircleCheckFilled, CircleCloseFilled, Warning, Bell, Search,
     Download, Refresh,
-    TextEllipsis // 注册组件
+    TextEllipsis, // 注册组件
+    WarningIcon // 新增警告图标组件
   },
   setup() {
     const router = useRouter();
@@ -571,6 +573,7 @@ export default {
         'processing': '处理中',
         'completed': '已完成',
         'failed': '处理失败',
+        '-3': '已标记,等待AI重新分析', // 新增
         '-2': 'AI分析中',
         '-1': 'AI分析失败',
         '0': 'AI分析完成',
@@ -593,6 +596,7 @@ export default {
         'processing': 'primary',
         'completed': 'success',
         'failed': 'danger',
+        '-3': 'warning', // 新增
         '-2': 'primary',
         '-1': 'danger',
         '0': 'success',
@@ -886,6 +890,40 @@ export default {
       }
     };
 
+    // 新增标记有误方法
+    const markDescriptionWrong = async (pdfId) => {
+      if (!pdfId) {
+        ElMessage.error('文件ID无效，无法标记');
+        return;
+      }
+      try {
+        const response = await axios({
+          method: 'post',
+          url: ip + `/api/description/wrong/${pdfId}`,
+          headers: {
+            'auth': localStorage.getItem('auth')
+          }
+        });
+        console.log('传给后端的id:', pdfId);
+        if (response.data && response.data.code === 200) {
+          ElMessage.success('标记成功');
+          await fetchHistoryData(); // 标记成功后刷新文本文献列表
+          // 刷新右侧详细信息
+          if (previewItem.value && previewItem.value.fileData && (previewItem.value.fileData.id === pdfId || previewItem.value.id === pdfId)) {
+            // 在最新的historyData中查找对应项并更新previewItem
+            const updated = historyData.value.find(item => item.fileData && (item.fileData.id === pdfId || item.id === pdfId));
+            if (updated) {
+              previewItem.value = JSON.parse(JSON.stringify(updated));
+            }
+          }
+        } else {
+          throw new Error(response.data?.msg || '标记失败');
+        }
+      } catch (error) {
+        ElMessage.error(error.message || '标记失败');
+      }
+    };
+
     return {
       router,
       selectedFiles,  // 确保这里暴露了 selectedFiles
@@ -910,6 +948,7 @@ export default {
       isUploadingAll,
       uploadAllFiles,
       isUploading, // 暴露全局上传状态
+      markDescriptionWrong,
     };
   },
   data() {
@@ -3983,5 +4022,31 @@ table tr:hover {
     font-size: 12px;
     padding: 3px 8px;
   }
+}
+
+.mark-button {
+  background: linear-gradient(135deg, #ff9800 0%, #ffe066 100%) !important;
+  box-shadow: 0 2px 6px rgba(255, 152, 0, 0.2) !important;
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 32px !important;
+  min-height: 32px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  border: none !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.mark-button .el-icon {
+  font-size: 16px;
+  color: #fff8e1;
+  margin: 0 !important;
+}
+
+.mark-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(255, 152, 0, 0.3) !important;
 }
 </style>

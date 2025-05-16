@@ -577,6 +577,7 @@ export default {
               try {
                 // const detailResponse = await request.get(`http://10.137.10.169:8080/api/file/info/${item.fileId}`);
                 const detailResponse = await request.get(ip + `/api/file/info/${item.fileId}`);
+                console.log("第579行");
                 if (detailResponse.data.code === 200) {
                   return {
                     ...item,
@@ -1048,6 +1049,7 @@ export default {
               try {
                 // const detailResponse = await request.get(`http://10.137.10.169:8080/api/file/info/${item.fileId}`);
                 const detailResponse = await request.get(ip + `/api/file/info/${item.fileId}`);
+                console.log("第1052行");
                 if (detailResponse.data.code === 200) {
                   return {
                     ...item,
@@ -1286,6 +1288,7 @@ export default {
                 try {
                   // const detailResponse = await request.get(`http://10.137.10.169:8080/api/file/info/conf/${fileId}`);
                   const detailResponse = await request.get(ip + `/api/file/info/conf/${fileId}`);
+                  console.log("第1291行");
                   if (detailResponse.data.code === 200) {
                     const fileData = detailResponse.data.data;
                     return {
@@ -1377,6 +1380,7 @@ export default {
                 try {
                   // const detailResponse = await request.get(`http://10.137.10.169:8080/api/file/info/${item.fileId}`);
                   const detailResponse = await request.get(ip + `/api/file/info/${item.fileId}`);
+                  console.log("第1383行");
                   if (detailResponse.data.code === 200) {
                     return {
                       ...item,

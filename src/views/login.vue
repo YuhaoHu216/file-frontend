@@ -42,6 +42,7 @@ import { ElMessage } from 'element-plus';
 import { User, Lock } from '@element-plus/icons-vue';
 import { useRouter } from 'vue-router';
 import axios from 'axios';
+import { ip } from '@/config/baseURL';
 
 const router = useRouter();
 const loginFormRef = ref(null);
@@ -74,7 +75,7 @@ const handleLogin = async () => {
       loading.value = true;
       
       try { 
-        const response = await axios.post('http://10.255.0.196:8080/api/login', {
+        const response = await axios.post(ip + '/api/login', {
           phone: loginForm.phone,
           password: loginForm.password
         });
