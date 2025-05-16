@@ -71,13 +71,30 @@
       width="80%"
       :close-on-click-modal="false"
     >
-      <el-table :data="userList" style="width: 100%" border stripe>
+      <div class="table-toolbar">
+        <el-button 
+          type="primary" 
+          :disabled="!selectedUsers.length"
+          @click="handleGroup"
+        >
+          <el-icon><Plus /></el-icon> 分组
+        </el-button>
+      </div>
+      <el-table :data="userList" style="width: 100%" border stripe @selection-change="handleSelectionChange">
+        <el-table-column type="selection" width="55" />
+        <el-table-column label="分组ID" width="100">
+          <template #default="scope">
+            <el-tag v-if="scope.row.groupId" type="success">{{ scope.row.groupId }}</el-tag>
+            <span v-else>-</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="employeeId" label="员工ID" width="120" />
         <el-table-column prop="username" label="用户名" width="120" />
         <el-table-column prop="realName" label="真实姓名" width="120" />
         <el-table-column prop="phone" label="电话" width="120" />
         <el-table-column prop="major" label="专业" width="120" />
         <el-table-column prop="specialization" label="研究方向" width="150" />
+        
         <el-table-column prop="permissionLevel" label="权限等级" width="100">
           <template #default="scope">
             <el-tag :type="getPermissionTagType(scope.row.permissionLevel)">
@@ -233,6 +250,33 @@
         />
       </div>
     </el-dialog>
+
+    <!-- 用户分组弹窗 -->
+    <el-dialog
+      v-model="groupDialogVisible"
+      title="用户分组"
+      width="30%"
+      append-to-body
+    >
+      <el-form :model="groupForm" label-width="80px">
+        <el-form-item label="分组ID">
+          <el-input-number 
+            v-model="groupForm.groupId" 
+            :min="1" 
+            controls-position="right"
+            style="width: 100%"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <span class="dialog-footer">
+          <el-button @click="groupDialogVisible = false">取消</el-button>
+          <el-button type="primary" @click="submitGroup" :loading="groupSubmitLoading">
+            确认
+          </el-button>
+        </span>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -240,7 +284,7 @@
 import { baseURL, ip } from '@/config/baseURL';
 import { ref, onMounted, computed, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { Document, User, SwitchButton, Edit, Delete } from '@element-plus/icons-vue';
+import { Document, User, SwitchButton, Edit, Delete, Plus } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import axios from 'axios';
 
@@ -296,6 +340,14 @@ const userFileCurrentPage = ref(1);
 const userFilePageSize = ref(10);
 const userFileLoading = ref(false);
 const userFileUserId = ref(null);
+
+// 用户分组相关
+const selectedUsers = ref([]);
+const groupDialogVisible = ref(false);
+const groupSubmitLoading = ref(false);
+const groupForm = ref({
+  groupId: 1
+});
 
 function handleLogout() {
   localStorage.removeItem('isLoggedIn');
@@ -465,6 +517,22 @@ function getPermissionLevelText(level) {
   return textMap[level] || '未知权限';
 }
 
+// 获取用户分组信息
+async function getUserGroup(userId) {
+  try {
+    const res = await axios.get(`${ip}/api/userGroup/userId/${userId}`, {
+      headers: { auth: localStorage.getItem('auth') }
+    });
+    if (res.data && res.data.code === 200 && res.data.data && res.data.data.length > 0) {
+      return res.data.data[0].groupId;
+    }
+    return null;
+  } catch (error) {
+    console.error('获取用户分组失败:', error);
+    return null;
+  }
+}
+
 // 显示用户列表
 async function showUserList(page = userCurrentPage.value, size = userPageSize.value) {
   try {
@@ -473,7 +541,15 @@ async function showUserList(page = userCurrentPage.value, size = userPageSize.va
       headers: { auth: localStorage.getItem('auth') }
     });
     if (res.data && res.data.code === 200 && res.data.data) {
-      userList.value = res.data.data.data || [];
+      const users = res.data.data.data || [];
+      // 获取每个用户的分组信息
+      const usersWithGroup = await Promise.all(
+        users.map(async (user) => {
+          const groupId = await getUserGroup(user.id);
+          return { ...user, groupId };
+        })
+      );
+      userList.value = usersWithGroup;
       userTotal.value = res.data.data.total || 0;
       userCurrentPage.value = res.data.data.current || page;
       userPageSize.value = res.data.data.size || size;
@@ -616,6 +692,55 @@ watch(dialogVisible, (val) => {
     userPageSize.value = 10;
   }
 });
+
+// 选择用户变化
+function handleSelectionChange(selection) {
+  selectedUsers.value = selection;
+}
+
+// 点击分组按钮
+function handleGroup() {
+  if (!selectedUsers.value.length) {
+    ElMessage.warning('请先选择要分组的用户');
+    return;
+  }
+  groupDialogVisible.value = true;
+}
+
+// 提交分组
+async function submitGroup() {
+  if (!selectedUsers.value.length) {
+    ElMessage.warning('请先选择要分组的用户');
+    return;
+  }
+  
+  const groupData = selectedUsers.value.map(user => ({
+    groupId: groupForm.value.groupId,
+    userId: user.id
+  }));
+
+  groupSubmitLoading.value = true;
+  try {
+    const res = await axios.post(ip + '/api/userGroup', groupData, {
+      headers: { auth: localStorage.getItem('auth') }
+    });
+    
+    if (res.data && res.data.code === 200) {
+      ElMessage.success('分组成功');
+      groupDialogVisible.value = false;
+      selectedUsers.value = [];
+      // 重新加载用户列表
+      await showUserList(userCurrentPage.value, userPageSize.value);
+    } else {
+      throw new Error(res.data?.msg || '分组失败');
+    }
+  } catch (error) {
+    console.error('用户分组失败:', error);
+    ElMessage.error(error.message || '分组失败');
+  } finally {
+    groupSubmitLoading.value = false;
+  }
+}
 
 onMounted(() => {
   fetchData();
@@ -899,5 +1024,25 @@ onMounted(() => {
   text-align: center;
   font-size: 13px;
   white-space: nowrap;
+}
+
+.table-toolbar {
+  margin-bottom: 16px;
+  display: flex;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.table-toolbar .el-button {
+  font-weight: 500;
+  padding: 8px 20px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.table-toolbar .el-button .el-icon {
+  font-size: 16px;
 }
 </style>
