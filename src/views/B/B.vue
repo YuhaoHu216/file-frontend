@@ -4,7 +4,7 @@
       <div class="header-left">
         <h1><el-icon><Document /></el-icon>B页面首页</h1>
         <el-tag type="info" effect="plain" class="version-tag">Version 1.0</el-tag>
-        <el-button type="primary" @click="showUserList">
+        <el-button type="primary" @click="showUserList()">
           <el-icon><User /></el-icon> 查看用户列表
         </el-button>
       </div>
@@ -106,6 +106,17 @@
           </template>
         </el-table-column>
       </el-table>
+      <div style="margin-top: 16px; text-align: right;">
+        <el-pagination
+          v-model:current-page="userCurrentPage"
+          v-model:page-size="userPageSize"
+          :total="userTotal"
+          :page-sizes="[10, 20, 50]"
+          layout="total, sizes, prev, pager, next, jumper"
+          @size-change="handleUserSizeChange"
+          @current-change="handleUserPageChange"
+        />
+      </div>
     </el-dialog>
 
     <!-- 修改用户信息弹窗 -->
@@ -220,6 +231,10 @@ const total = ref(0);
 
 const paginatedData = computed(() => dataList.value);
 
+const userCurrentPage = ref(1);
+const userPageSize = ref(10);
+const userTotal = ref(0);
+
 function handleLogout() {
   localStorage.removeItem('isLoggedIn');
   localStorage.removeItem('username');
@@ -273,6 +288,8 @@ function formatTime(time) {
   }
 }
 
+
+// 获得文件列表数据
 async function fetchData() {
   loading.value = true;
   try {
@@ -314,6 +331,7 @@ function downloadFile(fileId) {
   ElMessage.success('文献下载已开始');
 }
 
+// 下载QA对
 async function downloadQAFile(fileId) {
   if (!fileId) {
     ElMessage.error('文件ID无效，无法下载QA对');
@@ -380,20 +398,26 @@ function getPermissionLevelText(level) {
 }
 
 // 显示用户列表
-async function showUserList() {
+async function showUserList(page = userCurrentPage.value, size = userPageSize.value) {
   try {
-    const res = await axios.get(ip + '/api/b/list', {
+    const url = `${ip}/api/b/list/user?pageNum=${page}&pageSize=${size}`;
+    const res = await axios.get(url, {
       headers: { auth: localStorage.getItem('auth') }
     });
-    
-    if (res.data && res.data.code === 200) {
-      userList.value = res.data.data;
+    if (res.data && res.data.code === 200 && res.data.data) {
+      userList.value = res.data.data.data || [];
+      userTotal.value = res.data.data.total || 0;
+      userCurrentPage.value = res.data.data.current || page;
+      userPageSize.value = res.data.data.size || size;
       dialogVisible.value = true;
     } else {
+      userList.value = [];
+      userTotal.value = 0;
       ElMessage.error(res.data?.msg || '获取用户列表失败');
     }
   } catch (error) {
-    console.error('获取用户列表失败:', error);
+    userList.value = [];
+    userTotal.value = 0;
     ElMessage.error('获取用户列表失败');
   }
 }
@@ -453,8 +477,25 @@ async function submitEdit() {
   });
 }
 
+function handleUserPageChange(val) {
+  userCurrentPage.value = val;
+  showUserList(userCurrentPage.value, userPageSize.value);
+}
+function handleUserSizeChange(val) {
+  userPageSize.value = val;
+  userCurrentPage.value = 1;
+  showUserList(userCurrentPage.value, userPageSize.value);
+}
+
 watch([currentPage, pageSize], () => {
   fetchData();
+});
+
+watch(dialogVisible, (val) => {
+  if (!val) {
+    userCurrentPage.value = 1;
+    userPageSize.value = 10;
+  }
 });
 
 onMounted(() => {
