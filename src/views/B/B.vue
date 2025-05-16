@@ -50,11 +50,9 @@
               <el-pagination
                 v-model:current-page="currentPage"
                 v-model:page-size="pageSize"
-                :total="dataList.length"
+                :total="total"
                 :page-sizes="[10, 20, 50]"
                 layout="total, sizes, prev, pager, next, jumper"
-                @size-change="val => { pageSize.value = val; currentPage.value = 1; }"
-                @current-change="val => { currentPage.value = val; }"
               />
             </div>
           </div>
@@ -176,7 +174,7 @@
 
 <script setup>
 import { baseURL, ip } from '@/config/baseURL';
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, computed, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { Document, User, SwitchButton, Edit, Delete } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
@@ -218,11 +216,9 @@ const editRules = {
   permissionLevel: [{ required: true, message: '请选择权限等级', trigger: 'change' }]
 };
 
-const paginatedData = computed(() => {
-  const start = (currentPage.value - 1) * pageSize.value;
-  const end = start + pageSize.value;
-  return dataList.value.slice(start, end);
-});
+const total = ref(0);
+
+const paginatedData = computed(() => dataList.value);
 
 function handleLogout() {
   localStorage.removeItem('isLoggedIn');
@@ -280,18 +276,22 @@ function formatTime(time) {
 async function fetchData() {
   loading.value = true;
   try {
-    const res = await axios.get(ip + '/api/b', {
+    const url = `${ip}/api/b/list/fileconfig?pageNum=${currentPage.value}&pageSize=${pageSize.value}`;
+    const res = await axios.get(url, {
       headers: { auth: localStorage.getItem('auth') }
     });
     console.log("返回的数据", res.data);
-    if (res.data && res.data.code === 200) {
-      dataList.value = res.data.data || [];
+    if (res.data && res.data.code === 200 && res.data.data) {
+      dataList.value = res.data.data.data || [];
+      total.value = res.data.data.total || 0;
     } else {
       dataList.value = [];
+      total.value = 0;
       ElMessage.error(res.data?.msg || '获取数据失败');
     }
   } catch (e) {
     dataList.value = [];
+    total.value = 0;
     ElMessage.error('获取数据失败');
   } finally {
     loading.value = false;
@@ -452,6 +452,10 @@ async function submitEdit() {
     }
   });
 }
+
+watch([currentPage, pageSize], () => {
+  fetchData();
+});
 
 onMounted(() => {
   fetchData();
