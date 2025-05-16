@@ -36,13 +36,18 @@
             <el-card v-for="item in paginatedData" :key="item.id" class="data-item-card" shadow="hover">
               <div class="data-item-header">
                 <span class="data-title">{{ item.articleTitle || '无标题' }}</span>
-                <div class="data-actions">
-                  <el-button type="primary" size="small" @click="downloadFile(item.fileId)">
-                    下载文献
-                  </el-button>
-                  <el-button type="success" size="small" @click="downloadQAFile(item.fileId)">
-                    下载QA对
-                  </el-button>
+                <div class="data-right">
+                  <el-tag :type="getStatusTagType(item.status)" class="data-status-tag">
+                    {{ getStatusText(item.status) }}
+                  </el-tag>
+                  <div class="data-actions">
+                    <el-button type="primary" size="small" @click="downloadFile(item.fileId)">
+                      下载文献
+                    </el-button>
+                    <el-button type="success" size="small" @click="downloadQAFile(item.fileId)">
+                      下载QA对
+                    </el-button>
+                  </div>
                 </div>
               </div>
             </el-card>
@@ -727,11 +732,22 @@ onMounted(() => {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 8px;
+  gap: 16px;
 }
 .data-title {
   font-size: 17px;
   font-weight: 600;
   color: #2c3e50;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.data-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-shrink: 0;
 }
 .data-item-info {
   font-size: 14px;
@@ -747,7 +763,6 @@ onMounted(() => {
 .data-actions {
   display: flex;
   gap: 10px;
-  margin-left: 20px;
 }
 .header-left {
   display: flex;
@@ -876,5 +891,13 @@ onMounted(() => {
     min-width: 100%;
     justify-content: center;
   }
+}
+
+.data-status-tag {
+  margin-left: 12px;
+  min-width: 80px;
+  text-align: center;
+  font-size: 13px;
+  white-space: nowrap;
 }
 </style>
